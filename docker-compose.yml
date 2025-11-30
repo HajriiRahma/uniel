@@ -1,0 +1,78 @@
+version: "3.8"
+
+services:
+  # Main application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: 11-11-app
+    ports:
+      - "8081:8081"
+    environment:
+      - NODE_ENV=development
+      - EXPO_DEVTOOLS_LISTEN_ADDRESS=0.0.0.0
+    volumes:
+      - ./src:/app/src
+      - ./infrastructure:/app/infrastructure
+      - node_modules:/app/node_modules
+    restart: unless-stopped
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # PostgreSQL database (for future expansion)
+  db:
+    image: postgres:15-alpine
+    container_name: 11-11-db
+    environment:
+      POSTGRES_USER: eleven_user
+      POSTGRES_PASSWORD: eleven_pass
+      POSTGRES_DB: eleven_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # Redis for caching (optional)
+  redis:
+    image: redis:7-alpine
+    container_name: 11-11-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+
+  # Ngrok service for exposing local development
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: 11-11-ngrok
+    command: http app:8081
+    ports:
+      - "4040:4040" # Ngrok web interface
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+    networks:
+      - app-network
+    depends_on:
+      - app
+
+volumes:
+  node_modules:
+  postgres_data:
+  redis_data:
+
+networks:
+  app-network:
+    driver: bridge
